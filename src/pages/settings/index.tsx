@@ -3,6 +3,7 @@ import {
   AlwaysOnTopToggle,
   AppIconToggle,
   AutostartToggle,
+  StealthToggle,
 } from "./components";
 import { PageLayout } from "@/layouts";
 
@@ -14,6 +15,9 @@ const Settings = () => {
 
       {/* Autostart Toggle */}
       <AutostartToggle />
+
+      {/* Stealth Mode Toggle */}
+      <StealthToggle />
 
       {/* App Icon Toggle */}
       <AppIconToggle />

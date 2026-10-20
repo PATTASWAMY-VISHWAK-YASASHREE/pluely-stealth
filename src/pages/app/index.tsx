@@ -1,14 +1,15 @@
-import { Card, Updater, DragButton, CustomCursor, Button } from "@/components";
+import { Card, Updater, DragButton, CustomCursor, Button, WindowResizer } from "@/components";
 import {
   SystemAudio,
   Completion,
   AudioVisualizer,
   StatusIndicator,
 } from "./components";
-import { useApp } from "@/hooks";
+import { useApp, useWindowDrag } from "@/hooks";
 import { useApp as useAppContext } from "@/contexts";
 import { SparklesIcon } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
+import { useEffect } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { ErrorLayout } from "@/layouts";
 import { getPlatform } from "@/lib";
@@ -17,6 +18,24 @@ const App = () => {
   const { isHidden, systemAudio } = useApp();
   const { customizable } = useAppContext();
   const platform = getPlatform();
+
+  // The whole overlay can be dragged from anywhere that is not a control.
+  useWindowDrag(!isHidden);
+
+  // Apply the stealth mode the user picked in the settings.
+  useEffect(() => {
+    const applyStealthMode = async () => {
+      try {
+        const stored = localStorage.getItem("pluely-stealth-mode");
+        const enabled = stored === null ? true : stored === "true";
+        await invoke("set_stealth_mode", { enabled });
+      } catch (error) {
+        console.error("Failed to apply stealth mode:", error);
+      }
+    };
+
+    applyStealthMode();
+  }, []);
 
   const openDashboard = async () => {
     try {
@@ -41,7 +60,7 @@ const App = () => {
           isHidden ? "hidden pointer-events-none" : ""
         }`}
       >
-        <Card className="w-full flex flex-row items-center gap-2 p-2">
+        <Card className="group relative h-full max-h-[var(--pluely-window-height,54px)] w-full flex flex-row items-center gap-2 p-2">
           <SystemAudio {...systemAudio} />
           {systemAudio?.capturing ? (
             <div className="flex flex-row items-center gap-2 justify-between w-full">
@@ -80,6 +99,7 @@ const App = () => {
 
           <Updater />
           <DragButton />
+          <WindowResizer />
         </Card>
         {customizable.cursor.type === "invisible" && platform !== "linux" ? (
           <CustomCursor />

@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Local build output (the standalone exe ships as a GitHub release asset)
+release/
+src-tauri/.cargo/
+src-tauri/target/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

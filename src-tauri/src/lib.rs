@@ -4,6 +4,7 @@ mod api;
 mod capture;
 mod db;
 mod shortcuts;
+mod stealth;
 mod window;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, WebviewWindow};
@@ -89,6 +90,7 @@ pub fn run() {
             shortcuts::set_app_icon_visibility,
             shortcuts::set_always_on_top,
             shortcuts::exit_app,
+            stealth::set_stealth_mode,
             activate::activate_license_api,
             activate::deactivate_license_api,
             activate::validate_license_api,
@@ -127,6 +129,8 @@ pub fn run() {
                     eprintln!("Failed to pre-create dashboard window on startup: {}", e);
                 }
             }
+            // Stay out of screen shares / recordings / screenshots
+            stealth::apply_to_all(app_handle, true);
 
             #[cfg(desktop)]
             {

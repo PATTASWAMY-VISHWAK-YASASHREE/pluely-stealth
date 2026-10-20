@@ -124,17 +124,6 @@ pub fn handle_shortcut_action<R: Runtime>(app: &AppHandle<R>, action_id: &str) {
 }
 
 pub fn start_move_window<R: Runtime>(app: &AppHandle<R>, direction: &str) {
-    {
-        let license_state = app.state::<LicenseState>();
-        if !license_state.is_active() {
-            eprintln!(
-                "Ignoring move_window start for direction '{}' - license inactive",
-                direction
-            );
-            return;
-        }
-    }
-
     let state = app.state::<MoveWindowState>();
     let mut tasks = match state.tasks.lock() {
         Ok(guard) => guard,
@@ -185,70 +174,91 @@ pub fn stop_all_move_windows<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Handle app toggle (hide/show) with input focus and app icon management
-fn handle_toggle_window<R: Runtime>(app: &AppHandle<R>) {
-    // Get the main window
+/// Shows or hides the main overlay window and keeps the frontend in sync.
+///
+/// The window is hidden for real, not just visually emptied, so it stops
+/// covering the screen and stops swallowing mouse clicks.
+fn set_main_window_visible<R: Runtime>(app: &AppHandle<R>, visible: bool) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
 
-    #[cfg(target_os = "windows")]
     {
         let state = app.state::<WindowVisibility>();
         let mut is_hidden = state.is_hidden.lock().unwrap();
-        *is_hidden = !*is_hidden;
+        *is_hidden = !visible;
+    }
 
-        if let Err(e) = window.emit("toggle-window-visibility", *is_hidden) {
-            eprintln!("Failed to emit toggle-window-visibility event: {}", e);
-        }
+    if let Err(e) = window.emit("toggle-window-visibility", !visible) {
+        eprintln!("Failed to emit toggle-window-visibility event: {}", e);
+    }
 
-        if !*is_hidden {
-            if let Err(e) = window.show() {
-                eprintln!("Failed to show window: {}", e);
-            }
-            if let Err(e) = window.set_focus() {
-                eprintln!("Failed to focus window: {}", e);
-            }
-            if let Err(e) = window.emit("focus-text-input", json!({})) {
-                eprintln!("Failed to emit focus-text-input event: {}", e);
-            }
+    if visible {
+        if let Err(e) = window.show() {
+            eprintln!("Failed to show window: {}", e);
         }
+        if let Err(e) = window.set_focus() {
+            eprintln!("Failed to focus window: {}", e);
+        }
+        if let Err(e) = window.emit("focus-text-input", json!({})) {
+            eprintln!("Failed to emit focus-text-input event: {}", e);
+        }
+    } else if let Err(e) = window.hide() {
+        eprintln!("Failed to hide window: {}", e);
+    }
+}
+
+/// Handle app toggle (hide/show) with input focus and app icon management
+fn handle_toggle_window<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(target_os = "windows")]
+    {
+        let state = app.state::<WindowVisibility>();
+        let is_hidden = *state.is_hidden.lock().unwrap();
+
+        set_main_window_visible(app, is_hidden);
         return;
     }
 
     #[cfg(not(target_os = "windows"))]
-    match window.is_visible() {
-        Ok(true) => {
-            #[cfg(target_os = "macos")]
-            {
-                let panel = app.get_webview_window("main").unwrap();
-                let _ = panel.hide();
-            }
-            // Window is visible, hide it and handle app icon based on user settings
-            if let Err(e) = window.hide() {
-                eprintln!("Failed to hide window: {}", e);
-            }
-        }
-        Ok(false) => {
-            // Window is hidden, show it and handle app icon based on user settings
-            if let Err(e) = window.show() {
-                eprintln!("Failed to show window: {}", e);
-            }
+    {
+        // Get the main window
+        let Some(window) = app.get_webview_window("main") else {
+            return;
+        };
 
-            if let Err(e) = window.set_focus() {
-                eprintln!("Failed to focus window: {}", e);
+        match window.is_visible() {
+            Ok(true) => {
+                #[cfg(target_os = "macos")]
+                {
+                    let panel = app.get_webview_window("main").unwrap();
+                    let _ = panel.hide();
+                }
+                // Window is visible, hide it and handle app icon based on user settings
+                if let Err(e) = window.hide() {
+                    eprintln!("Failed to hide window: {}", e);
+                }
             }
+            Ok(false) => {
+                // Window is hidden, show it and handle app icon based on user settings
+                if let Err(e) = window.show() {
+                    eprintln!("Failed to show window: {}", e);
+                }
 
-            #[cfg(target_os = "macos")]
-            {
-                let panel = app.get_webview_panel("main").unwrap();
-                panel.show();
+                if let Err(e) = window.set_focus() {
+                    eprintln!("Failed to focus window: {}", e);
+                }
+
+                #[cfg(target_os = "macos")]
+                {
+                    let panel = app.get_webview_panel("main").unwrap();
+                    panel.show();
+                }
+                // Emit event to focus text input
+                window.emit("focus-text-input", json!({})).unwrap();
             }
-            // Emit event to focus text input
-            window.emit("focus-text-input", json!({})).unwrap();
-        }
-        Err(e) => {
-            eprintln!("Failed to check window visibility: {}", e);
+            Err(e) => {
+                eprintln!("Failed to check window visibility: {}", e);
+            }
         }
     }
 }
@@ -258,12 +268,7 @@ fn handle_audio_shortcut<R: Runtime>(app: &AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
         // Ensure window is visible
         if let Ok(false) = window.is_visible() {
-            if let Err(_e) = window.show() {
-                return;
-            }
-            if let Err(e) = window.set_focus() {
-                eprintln!("Failed to focus window: {}", e);
-            }
+            set_main_window_visible(app, true);
         }
 
         // Emit event to start audio recording
@@ -288,13 +293,7 @@ fn handle_system_audio_shortcut<R: Runtime>(app: &AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
         // Ensure window is visible
         if let Ok(false) = window.is_visible() {
-            if let Err(e) = window.show() {
-                eprintln!("Failed to show window: {}", e);
-                return;
-            }
-            if let Err(e) = window.set_focus() {
-                eprintln!("Failed to focus window: {}", e);
-            }
+            set_main_window_visible(app, true);
         }
 
         // Emit event to toggle system audio capture - frontend will determine current state
@@ -330,19 +329,9 @@ pub fn update_shortcuts<R: Runtime>(
 
     let mut shortcuts_to_register = Vec::new();
 
-    let has_license = {
-        let license_state = app.state::<LicenseState>();
-        license_state.is_active()
-    };
-
     for (action_id, binding) in &config.bindings {
         if binding.enabled && !binding.key.is_empty() {
             if action_id == "move_window" {
-                if !has_license {
-                    eprintln!("Skipping move_window registration - license inactive");
-                    continue;
-                }
-
                 let modifiers = binding.key.trim();
                 if modifiers.is_empty() {
                     continue;
@@ -610,7 +599,8 @@ fn handle_focus_input<R: Runtime>(app: &AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
         // Ensure window is visible
         if let Ok(false) = window.is_visible() {
-            let _ = window.show();
+            set_main_window_visible(app, true);
+            return;
         }
 
         let _ = window.set_focus();

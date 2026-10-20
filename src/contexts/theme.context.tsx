@@ -19,7 +19,7 @@ type ThemeProviderState = {
 const initialState: ThemeProviderState = {
   theme: "system",
   setTheme: () => null,
-  transparency: 10,
+  transparency: 35,
   onSetTransparency: () => null,
 };
 
@@ -36,7 +36,7 @@ export function ThemeProvider({
   );
   const [transparency, setTransparency] = useState<number>(() => {
     const stored = localStorage.getItem(STORAGE_KEYS.TRANSPARENCY);
-    return stored ? parseInt(stored, 10) : 10;
+    return stored ? parseInt(stored, 10) : 35;
   });
 
   const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -99,7 +99,7 @@ export function ThemeProvider({
 
     // Apply backdrop filter when transparency is active
     if (transparency > 0) {
-      root.style.setProperty("--backdrop-blur", "blur(12px)");
+      root.style.setProperty("--backdrop-blur", "blur(24px) saturate(180%)");
     } else {
       root.style.setProperty("--backdrop-blur", "none");
     }

@@ -74,8 +74,17 @@ pub fn center_window_completely(window: &WebviewWindow) -> Result<(), Box<dyn st
 pub fn set_window_height(window: tauri::WebviewWindow, height: u32) -> Result<(), String> {
     use tauri::{LogicalSize, Size};
 
-    // Simply set the window size with fixed width and new height
-    let new_size = LogicalSize::new(600.0, height as f64);
+    // Only the height changes here, the width the user picked by resizing the
+    // window is preserved.
+    let scale_factor = window
+        .scale_factor()
+        .map_err(|e| format!("Failed to get scale factor: {}", e))?;
+    let current = window
+        .inner_size()
+        .map_err(|e| format!("Failed to get window size: {}", e))?;
+    let width = current.width as f64 / scale_factor;
+
+    let new_size = LogicalSize::new(width, height as f64);
     window
         .set_size(Size::Logical(new_size))
         .map_err(|e| format!("Failed to resize window: {}", e))?;

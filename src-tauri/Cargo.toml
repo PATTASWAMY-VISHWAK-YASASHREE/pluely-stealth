@@ -12,6 +12,14 @@ keywords = ["ai-assistant", "tauri", "desktop-app", "privacy-first", "meeting-as
 categories = ["gui", "multimedia", "accessibility", "science", "development-tools"]
 edition = "2021"
 
+[features]
+# This feature is used for production builds or when a dev server is not
+# specified, DO NOT REMOVE!! `tauri dev` builds with `--no-default-features`
+# so the app talks to the vite dev server, every other build embeds the
+# frontend and runs completely standalone.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]

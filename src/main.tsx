@@ -9,6 +9,14 @@ import AppRoutes from "./routes";
 const currentWindow = getCurrentWindow();
 const windowLabel = currentWindow.label;
 
+// The floating overlay windows are transparent, the dashboard is not.
+const isTransparentWindow =
+  windowLabel === "main" || windowLabel.startsWith("capture-overlay-");
+
+if (isTransparentWindow) {
+  document.documentElement.classList.add("window-transparent");
+}
+
 // Render different components based on window label
 if (windowLabel.startsWith("capture-overlay-")) {
   const monitorIndex = parseInt(windowLabel.split("-")[2], 10) || 0;
